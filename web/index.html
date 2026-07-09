@@ -1824,6 +1824,41 @@
     }
   }
 
+  /* ── Memory panel（真 · 共同记忆文件查看/编辑）── */
+  .memory-panel{
+    position: fixed; inset: 0; z-index: 200;
+    pointer-events: none; opacity: 0; transform: translateX(100%);
+    transition: transform .38s var(--ease-soft), opacity .28s ease;
+  }
+  .memory-panel.open{ transform: none; opacity: 1; pointer-events: auto; }
+  .memory-page{
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    background-color: var(--bg);
+    padding: max(14px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+  }
+  .memory-head{ display: flex; align-items: center; gap: 10px; padding: 6px 0 10px; }
+  .memory-back{
+    width: 38px; height: 38px; border: 0; background: none; color: var(--text);
+    display: grid; place-items: center; cursor: pointer; border-radius: 12px;
+  }
+  .memory-back svg{ width: 22px; height: 22px; }
+  .memory-title{ flex: 1; font-size: 19px; color: var(--text); font-family: var(--font-en), var(--font-cn); }
+  .memory-save{
+    border: 1px solid var(--line, rgba(0,0,0,.12)); background: none; color: var(--text);
+    padding: 7px 16px; border-radius: 999px; font-size: 14px; cursor: pointer;
+  }
+  .memory-save:disabled{ opacity: .45; }
+  .memory-meta{ font-size: 12px; color: var(--text-faint); padding: 0 2px 8px; min-height: 16px; }
+  .memory-text{
+    flex: 1; width: 100%; resize: none; border-radius: 14px;
+    border: 1px solid var(--line, rgba(0,0,0,.1));
+    background: rgba(255,255,255,.55); color: var(--text);
+    padding: 14px; font-size: 15px; line-height: 1.65;
+    font-family: var(--font-cn), sans-serif; outline: none;
+  }
+  [data-theme="harbor"] .memory-text{ background: rgba(0,0,0,.22); }
+
 </style>
 </head>
 <body>
@@ -1980,51 +2015,48 @@
         <div class="push-hint" id="brainHint"></div>
       </section>
 
-      <!-- 模型选择（占位 · 假按键，以后接真切换）-->
+      <!-- 模型选择（真 · 只作用于 API loop：点击把该模型提到 fallback 链首位）-->
       <section class="settings-card">
-        <div class="settings-label">模型选择</div>
+        <div class="settings-label">模型选择 <i class="info-i" title="仅 API 模式生效：切换 API loop 的主力模型（Desktop 模式请在 Claude Code 里用 /model）">i</i></div>
         <div class="segmented" id="modelSeg" role="group" aria-label="模型选择">
-          <button type="button" data-val="Opus 4.6">Opus 4.6</button>
-          <button type="button" data-val="Opus 4.7" class="active">Opus 4.7</button>
-          <button type="button" data-val="Opus 4.8">Opus 4.8</button>
-          <button type="button" data-val="Fable 5">Fable 5</button>
+          <button type="button" disabled>加载中…</button>
         </div>
       </section>
 
-      <!-- effort（占位 · 假按键）-->
+      <!-- effort（真 · 只作用于 API loop：预设温度/输出长度档位）-->
       <section class="settings-card">
-        <div class="settings-label">effort <i class="info-i" title="推理强度：越高越细，耗时越长">i</i></div>
+        <div class="settings-label">effort <i class="info-i" title="仅 API 模式生效：低=克制简短，高=发散详尽（调 temperature 与输出上限）">i</i></div>
         <div class="segmented" id="effortSeg" role="group" aria-label="effort">
           <button type="button" data-val="low">low</button>
           <button type="button" data-val="medium">medium</button>
           <button type="button" data-val="high">high</button>
-          <button type="button" data-val="xhigh" class="active">xhigh</button>
+          <button type="button" data-val="xhigh">xhigh</button>
           <button type="button" data-val="max">max</button>
         </div>
       </section>
 
-      <!-- 上下文阈值（占位 · 假按键）-->
+      <!-- 上下文条数（真 · 只作用于 API loop：每轮携带多少条历史消息）-->
       <section class="settings-card">
-        <div class="settings-label">上下文阈值 <i class="info-i" title="上下文阈值：保留多少 / 满多少触发">i</i></div>
+        <div class="settings-label">上下文条数 <i class="info-i" title="仅 API 模式生效：每次回复时携带的历史消息条数，越多越有记忆、越费 token">i</i></div>
         <div class="context-slider-wrap">
-          <input class="context-slider" id="contextSlider" type="range" min="0" max="100" value="40" aria-label="上下文阈值">
-          <div class="context-scale"><span>保留60k</span><span>满200k触发</span></div>
+          <input class="context-slider" id="contextSlider" type="range" min="0" max="200" step="4" value="24" aria-label="上下文条数">
+          <div class="context-scale"><span id="ctxCurLabel">携带 24 条历史</span><span>上限 200</span></div>
         </div>
       </section>
 
-      <!-- reset（占位 · 假按键）-->
+      <!-- reset（真 · API 模式：开启全新 API 会话）-->
       <button class="action-row" id="resetRow" type="button">
         <span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg></span>
         <span class="action-name">reset</span>
-        <span class="action-value">点击后开启新窗口</span>
+        <span class="action-value">开启全新 API 对话</span>
         <span class="action-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
       </button>
 
-      <!-- swap（占位 · 假按键）-->
+      <!-- swap（真 · API 模式：切回上一个 API 会话）-->
       <button class="action-row" id="swapRow" type="button">
         <span class="action-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4"/><path d="M3 8h13a4 4 0 0 1 4 4"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8a4 4 0 0 1-4-4"/></svg></span>
         <span class="action-name">swap</span>
-        <span class="action-value">切换至上一个 resume</span>
+        <span class="action-value">切换至上一个 API 会话</span>
         <span class="action-chevron"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
       </button>
 
@@ -2113,6 +2145,21 @@
       <!-- footer -->
       <div class="menu-foot">in endless tides, we find each other.</div>
     </div>
+  </div>
+</div>
+
+<!-- ── Memory（真 · 共同记忆文件：查看/编辑，AI 双侧可追加）── -->
+<div class="memory-panel hidden" id="memoryPanel" role="dialog" aria-modal="true" aria-label="Memory">
+  <div class="memory-page">
+    <div class="memory-head">
+      <button class="memory-back" id="memoryBack" type="button" aria-label="返回">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>
+      <div class="memory-title">Memory</div>
+      <button class="memory-save" id="memorySave" type="button">保存</button>
+    </div>
+    <div class="memory-meta" id="memoryMeta"></div>
+    <textarea class="memory-text" id="memoryText" placeholder="还没有记忆。写点什么，或者让 AI 帮你们记。" spellcheck="false"></textarea>
   </div>
 </div>
 
@@ -2442,11 +2489,66 @@ if (menuPanel){
     if (!item) return;
     if (item.dataset.menu === "chat") closeMenu();       // back to chat
     else if (item.dataset.menu === "album") location.assign("album.html");  // album shell (wire your own backend)
-    else showToast("即将开放");                           // placeholder items
+    else if (item.dataset.menu === "memory") openMemory();                  // shared memory file
+    else showToast("即将开放");                           // placeholder items (movie / tides / room)
   });
 }
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && menuPanel && !menuPanel.classList.contains("hidden")) closeMenu();
+});
+
+/* ── Memory 页：查看/编辑共同记忆文件（relay /app/memory）── */
+const memoryPanel = $("#memoryPanel"), memoryText = $("#memoryText");
+const memoryMeta = $("#memoryMeta"), memorySave = $("#memorySave"), memoryBack = $("#memoryBack");
+let memoryCloseTimer = null, memoryDirty = false;
+async function openMemory(){
+  if (!memoryPanel) return;
+  clearTimeout(memoryCloseTimer);
+  memoryPanel.classList.remove("hidden");
+  requestAnimationFrame(() => requestAnimationFrame(() => memoryPanel.classList.add("open")));
+  if (memoryMeta) memoryMeta.textContent = "读取中…";
+  try{
+    const r = await fetch(`${API_BASE}/app/memory`, { headers: authHeaders() });
+    if (!r.ok) throw new Error("memory " + r.status);
+    const d = await r.json();
+    if (memoryText) memoryText.value = d.text || "";
+    memoryDirty = false;
+    if (memoryMeta){
+      memoryMeta.textContent = d.updated_at
+        ? "最后更新 " + new Date(d.updated_at).toLocaleString()
+        : "还没有记忆文件，保存后自动创建";
+    }
+  }catch(_){
+    if (memoryMeta) memoryMeta.textContent = "读取失败";
+  }
+}
+function closeMemory(){
+  if (!memoryPanel) return;
+  if (memoryDirty && !window.confirm("有未保存的修改，确定离开？")) return;
+  memoryPanel.classList.remove("open");
+  clearTimeout(memoryCloseTimer);
+  memoryCloseTimer = setTimeout(() => memoryPanel.classList.add("hidden"), 400);
+}
+if (memoryText) memoryText.addEventListener("input", () => { memoryDirty = true; });
+if (memoryBack) memoryBack.addEventListener("click", closeMemory);
+if (memorySave) memorySave.addEventListener("click", async () => {
+  if (!memoryText) return;
+  memorySave.disabled = true;
+  try{
+    const r = await fetch(`${API_BASE}/app/memory`, {
+      method: "POST",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body: JSON.stringify({ text: memoryText.value })
+    });
+    if (!r.ok) throw new Error("memory " + r.status);
+    memoryDirty = false;
+    if (memoryMeta) memoryMeta.textContent = "已保存 " + new Date().toLocaleTimeString();
+    showToast("记忆已保存");
+  }catch(_){ showToast("保存失败"); }
+  finally{ memorySave.disabled = false; }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && memoryPanel && memoryPanel.classList.contains("open")) closeMemory();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshDays(); });
 
@@ -3151,13 +3253,124 @@ function wireSegmented(seg, storeKey){
     try{ localStorage.setItem(storeKey, b.dataset.val); }catch(_){}
   });
 }
-wireSegmented(modelSeg, "companion_pick_model");
-wireSegmented(effortSeg, "companion_pick_effort");
-
+/* ── API loop 真实控制：模型链 / effort 档位 / 上下文条数 ──
+   这些控件只作用于服务器 API loop（Desktop 模式的模型在 Claude Code 里用 /model 切）。 */
+const EFFORT_PRESETS = {
+  low:    { temperature: 0.3, max_tokens: 1000 },
+  medium: { temperature: 0.5, max_tokens: 1500 },
+  high:   { temperature: 0.7, max_tokens: 2000 },
+  xhigh:  { temperature: 0.9, max_tokens: 3000 },
+  max:    { temperature: 1.0, max_tokens: 4000 },
+};
+function effortFromConfig(cfg){
+  const t = Number(cfg.temperature ?? 0.7);
+  let best = "high", d = Infinity;
+  for (const [name, p] of Object.entries(EFFORT_PRESETS)){
+    const dd = Math.abs(p.temperature - t);
+    if (dd < d){ d = dd; best = name; }
+  }
+  return best;
+}
+function setSegActive(seg, val){
+  if (!seg) return;
+  seg.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.val === val));
+}
+function setCtxLabel(n){
+  const el = $("#ctxCurLabel");
+  if (el) el.textContent = `携带 ${n} 条历史`;
+}
+let loopCfgOk = false;
+function renderModelSeg(cfg){
+  if (!modelSeg) return;
+  const chain = cfg.main_chain || [];
+  modelSeg.innerHTML = "";
+  if (!chain.length){
+    const b = document.createElement("button");
+    b.type = "button"; b.disabled = true; b.textContent = "API loop 未运行";
+    modelSeg.appendChild(b);
+    return;
+  }
+  chain.forEach((row, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.idx = String(i);
+    b.textContent = row.model || `#${i + 1}`;
+    if (i === 0) b.classList.add("active");   // 链首 = 主力模型
+    modelSeg.appendChild(b);
+  });
+}
+async function apiLoopConfig(method = "GET", body = null){
+  const opt = { headers: authHeaders() };
+  if (method === "POST"){
+    opt.method = "POST";
+    opt.headers = { ...opt.headers, "Content-Type": "application/json" };
+    opt.body = JSON.stringify(body || {});
+  }
+  const r = await fetch(`${API_BASE}/app/loop_config`, opt);
+  if (!r.ok) throw new Error("loop_config " + r.status);
+  return r.json();
+}
+function applyLoopConfig(cfg){
+  loopCfgOk = true;
+  renderModelSeg(cfg);
+  setSegActive(effortSeg, effortFromConfig(cfg));
+  if (contextSlider){
+    const n = Math.max(0, Math.min(Number(cfg.history_n ?? 24), 200));
+    contextSlider.value = String(n);
+    setCtxLabel(n);
+  }
+}
+async function loadLoopConfig(){
+  if (USE_MOCK || !secret) return;
+  try{
+    applyLoopConfig(await apiLoopConfig());
+  }catch(_){
+    loopCfgOk = false;
+    renderModelSeg({ main_chain: [] });
+  }
+}
+if (modelSeg){
+  modelSeg.addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-idx]");
+    if (!b || b.classList.contains("active")) return;
+    if (!loopCfgOk){ showToast("API loop 未运行"); return; }
+    const idx = Number(b.dataset.idx);
+    try{
+      const cfg = await apiLoopConfig();
+      const order = (cfg.main_chain || []).map(r => ({ index: r.index }));
+      if (idx < 0 || idx >= order.length) return;
+      order.unshift(order.splice(idx, 1)[0]);   // 选中的提到链首
+      applyLoopConfig(await apiLoopConfig("POST", { main_chain: order }));
+      showToast(`主力已切到 ${b.textContent}`);
+    }catch(_){ showToast("切换失败"); }
+  });
+}
+if (effortSeg){
+  effortSeg.addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-val]");
+    if (!b) return;
+    if (!loopCfgOk){ showToast("仅 API 模式生效"); return; }
+    const preset = EFFORT_PRESETS[b.dataset.val];
+    if (!preset) return;
+    try{
+      applyLoopConfig(await apiLoopConfig("POST", preset));
+      showToast(`effort → ${b.dataset.val}`);
+    }catch(_){ showToast("设置失败"); }
+  });
+}
 if (contextSlider){
-  const savedContext = localStorage.getItem("companion_pick_context");
-  if (savedContext !== null && savedContext !== "") contextSlider.value = savedContext;
-  contextSlider.addEventListener("input", () => { try{ localStorage.setItem("companion_pick_context", contextSlider.value); }catch(_){} });
+  contextSlider.addEventListener("input", () => setCtxLabel(contextSlider.value));
+  let ctxTimer = null;
+  contextSlider.addEventListener("change", () => {
+    if (!loopCfgOk){ showToast("仅 API 模式生效"); return; }
+    clearTimeout(ctxTimer);
+    ctxTimer = setTimeout(async () => {
+      try{
+        applyLoopConfig(await apiLoopConfig("POST", { history_n: Number(contextSlider.value) }));
+        showToast(`上下文 ${contextSlider.value} 条`);
+      }catch(_){ showToast("设置失败"); }
+    }, 250);
+  });
 }
 
 function setBrainUi(target){
@@ -3177,6 +3390,7 @@ async function loadBrain(){
   }catch(_){
     setBrainUi("desktop");
   }
+  loadLoopConfig();   // 顺带刷新 API loop 的真实配置（模型链 / effort / 上下文）
 }
 async function saveBrain(target){
   if (USE_MOCK){ setBrainUi(target); return; }
@@ -3210,66 +3424,67 @@ function formatK(n){
   if (!Number.isFinite(n) || n <= 0) return "0k";
   return Math.round(n / 1000) + "k";
 }
-let pendingContextSid = "";
+function formatBytes(n){
+  n = Number(n || 0);
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+  if (n >= 1024) return Math.round(n / 1024) + " KB";
+  return n + " B";
+}
+let lastOverview = null;
 function applyContextStatus(s){
+  lastOverview = s || null;
   if (!s || s.ok === false){
-    if (statusUsedEl) statusUsedEl.textContent = "context status unknown";
-    if (statusSidEl){ statusSidEl.textContent = "sid: (none)"; statusSidEl.dataset.sid = ""; }
-    pendingContextSid = "";
-    if (resumeRow) resumeRow.classList.add("hidden");
+    if (statusUsedEl) statusUsedEl.textContent = "status unknown";
+    if (statusSidEl){ statusSidEl.textContent = "relay 不可达"; statusSidEl.dataset.sid = ""; }
     return;
   }
-  const usage = Number(s.usage_tokens || 0);
-  const threshold = String(s.threshold_k || "200k");
-  const pending = s.pending && s.pending.new_sid;
-  pendingContextSid = pending || "";
-  if (resumeRow) resumeRow.classList.toggle("hidden", !pendingContextSid);
+  const brain = s.brain === "loop" ? "API" : "Desktop";
   if (statusUsedEl){
-    statusUsedEl.textContent = `${formatK(usage)} / ${threshold}${pending ? " · pending" : ""}`;
+    statusUsedEl.textContent = `${s.msg_count ?? 0} 条 · ${formatBytes(s.db_bytes)} · ${brain}`;
   }
-  const sid = pending || s.active_sid || "";
+  let line;
+  if (s.brain === "loop"){
+    line = (s.loop && s.loop.ok) ? `loop: ${s.loop.model || "?"} ✓` : "loop 未运行 ✗";
+  }else{
+    line = s.desktop_connected ? "Claude Code 在线 ✓" : "Claude Code 离线 ✗";
+  }
   if (statusSidEl){
-    statusSidEl.textContent = "sid: " + shortSid(sid);
-    statusSidEl.dataset.sid = sid;
+    statusSidEl.textContent = line;
+    statusSidEl.dataset.sid = JSON.stringify(s);
   }
 }
 async function apiContextStatus(){
-  // Placeholder: the open relay has no context-control feature — return static demo numbers.
-  return { ok:true, usage_tokens:96000, threshold_k:"200k", active_sid:"demo-session" };
+  if (USE_MOCK || !secret) return { ok:false };
+  const r = await fetch(`${API_BASE}/app/overview`, { headers: authHeaders() });
+  if (!r.ok) throw new Error("overview " + r.status);
+  return r.json();
 }
 async function refreshContextStatus(){
-  try{ applyContextStatus(await apiContextStatus()); }catch(_){}
-}
-async function apiContextAction(action, payload = {}){
-  // Placeholder: no context-control backend in the open relay — these settings are demo-only.
-  return { ok:true, command:{ action, payload } };
+  try{ applyContextStatus(await apiContextStatus()); }catch(_){ applyContextStatus(null); }
 }
 
+/* reset = 开新 API 会话；swap = 切回上一个 API 会话。都只对 API 模式有意义。 */
+function requireLoopBrain(){
+  if (lastOverview && lastOverview.brain !== "loop"){
+    showToast("仅 API 模式可用（Desktop 请在 Claude Code 里操作）");
+    return false;
+  }
+  return true;
+}
 if (resetRow) resetRow.addEventListener("click", async () => {
-  if (!window.confirm("确认 reset？这会开启一个全新窗口。")) return;
-  try{
-    await apiContextAction("reset");
-    showToast("reset 已记录");
-    setTimeout(refreshContextStatus, 1200);
-  }catch(_){ showToast("reset 发送失败"); }
+  if (!requireLoopBrain()) return;
+  if (!window.confirm("确认 reset？这会开启一个全新的 API 对话。")) return;
+  await createNewSession();
+  setTimeout(refreshContextStatus, 800);
 });
 if (swapRow)  swapRow.addEventListener("click", async () => {
-  if (!window.confirm("确认 swap？会保留尾部上下文并重启当前窗口。")) return;
-  try{
-    await apiContextAction("swap");
-    showToast("swap 已记录");
-    setTimeout(refreshContextStatus, 1200);
-  }catch(_){ showToast("swap 发送失败"); }
-});
-if (resumeRow) resumeRow.addEventListener("click", async () => {
-  const sid = pendingContextSid || (statusSidEl && statusSidEl.dataset.sid) || "";
-  if (!sid){ showToast("没有 pending task"); return; }
-  if (!window.confirm("确认 resume pending task？这会重启当前窗口。")) return;
-  try{
-    await apiContextAction("resume", { sid });
-    showToast("resume 已记录");
-    setTimeout(refreshContextStatus, 1200);
-  }catch(_){ showToast("resume 发送失败"); }
+  if (!requireLoopBrain()) return;
+  const others = apiSessions.filter((s) => s.id !== activeApiSession);
+  if (!others.length){ showToast("没有其他 API 会话"); return; }
+  const prev = others[others.length - 1];
+  await activateSession(prev.id);
+  showToast(`已切到「${prev.title || "新对话"}」`);
+  setTimeout(refreshContextStatus, 800);
 });
 
 if (statusCopy) statusCopy.addEventListener("click", async () => {

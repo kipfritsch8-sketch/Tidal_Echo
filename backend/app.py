@@ -86,6 +86,13 @@ PRESENCE_RECENT_SEC = int(os.environ.get("RELAY_PRESENCE_RECENT_SEC", "1800"))
 # human messages to a local HTTP loop, which replies through /channel/out.
 BRAIN_FILE = Path(os.environ.get("RELAY_BRAIN_FILE", str(Path(__file__).parent / "brain_target")))
 LOOP_INGEST_URL = os.environ.get("RELAY_LOOP_INGEST_URL", "http://127.0.0.1:3020/loop/ingest")
+
+# --- Shared memory file (optional) ------------------------------------------
+# One plain-text/markdown file both sides can read & append to. The PWA "Memory"
+# page views/edits it; the API loop injects it into the system prompt when its
+# MEMORY_FILE env points at the same path.
+MEMORY_FILE = Path(os.environ.get("RELAY_MEMORY_FILE", str(Path(__file__).parent / "memory.md")))
+MEMORY_MAX_BYTES = int(os.environ.get("RELAY_MEMORY_MAX_BYTES", str(512 * 1024)))
 STREAM_DRAFT_TTL = int(os.environ.get("RELAY_STREAM_DRAFT_TTL", "600"))
 
 if not SECRET:
@@ -1013,6 +1020,92 @@ async def app_sessions_create(request: Request):
 async def app_sessions_patch(session_id: str, request: Request):
     check_auth(request)
     return loop_json(f"/loop/sessions/{urllib.parse.quote(session_id)}", method="PATCH", body=await request.json())
+
+
+# ---- real status overview ---------------------------------------------------
+
+@app.get("/app/overview")
+async def app_overview(request: Request):
+    """Live status for the settings page: brain, connections, message count, loop config."""
+    check_auth(request)
+    out = {
+        "ok": True,
+        "brain": brain_target(),
+        "desktop_connected": len(plugin_subs) > 0,
+        "app_subs": len(app_subs),
+    }
+    try:
+        with db() as conn:
+            row = conn.execute("SELECT COUNT(*) AS n, MAX(id) AS last FROM messages").fetchone()
+            out["msg_count"] = int(row["n"] or 0)
+            out["last_id"] = int(row["last"] or 0)
+        out["db_bytes"] = Path(DB_PATH).stat().st_size
+    except Exception:
+        out["msg_count"] = 0
+        out["last_id"] = 0
+        out["db_bytes"] = 0
+    try:
+        cfg = loop_json("/loop/config")
+        chain = cfg.get("main_chain") or []
+        out["loop"] = {
+            "ok": True,
+            "model": (chain[0].get("model") if chain else "") or "",
+            "history_n": cfg.get("history_n"),
+            "temperature": cfg.get("temperature"),
+            "max_tokens": cfg.get("max_tokens"),
+            "active_session": cfg.get("active_session") or "",
+        }
+    except Exception:
+        out["loop"] = {"ok": False}
+    return out
+
+
+# ---- shared memory file ------------------------------------------------------
+
+@app.get("/app/memory")
+async def get_memory(request: Request):
+    check_auth(request)
+    try:
+        text = MEMORY_FILE.read_text(encoding="utf-8")
+        updated = datetime.fromtimestamp(MEMORY_FILE.stat().st_mtime, timezone.utc).isoformat()
+    except FileNotFoundError:
+        text, updated = "", ""
+    return {"ok": True, "text": text, "updated_at": updated, "path": str(MEMORY_FILE)}
+
+
+@app.post("/app/memory")
+async def set_memory(request: Request):
+    """Replace the whole memory file (PWA editor save)."""
+    check_auth(request)
+    body = await request.json()
+    text = str(body.get("text") or "")
+    if len(text.encode("utf-8")) > MEMORY_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="memory file too large")
+    MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    MEMORY_FILE.write_text(text, encoding="utf-8")
+    return {"ok": True, "bytes": len(text.encode("utf-8"))}
+
+
+@app.post("/app/memory/append")
+async def append_memory(request: Request):
+    """Append one timestamped entry — the AI sides use this to remember things."""
+    check_auth(request)
+    body = await request.json()
+    text = str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="text required")
+    stamp = datetime.now(timezone.utc).astimezone().strftime("%Y-%m-%d %H:%M")
+    entry = f"\n- [{stamp}] {text}\n"
+    try:
+        current_bytes = MEMORY_FILE.stat().st_size
+    except FileNotFoundError:
+        current_bytes = 0
+    if current_bytes + len(entry.encode("utf-8")) > MEMORY_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="memory file full — trim it first")
+    MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with MEMORY_FILE.open("a", encoding="utf-8") as fh:
+        fh.write(entry)
+    return {"ok": True}
 
 
 if __name__ == "__main__":

@@ -58,6 +58,8 @@ PERSONA = os.environ.get("PERSONA", "").strip()
 HISTORY_N = int(os.environ.get("HISTORY_N", "24"))
 MAX_TOKENS = int(os.environ.get("LLM_MAX_TOKENS", "2000"))
 TEMPERATURE = float(os.environ.get("LLM_TEMPERATURE", "0.7"))
+MEMORY_FILE = os.environ.get("MEMORY_FILE", "")
+MEMORY_MAX_CHARS = int(os.environ.get("MEMORY_MAX_CHARS", "6000"))
 STREAM_OUTPUT = os.environ.get("LOOP_STREAM", "1").lower() not in {"0", "false", "no"}
 FALLBACK_CODES = {401, 403, 404, 408, 409, 429, 500, 502, 503, 504}
 
@@ -129,6 +131,31 @@ def history_n() -> int:
         return max(0, min(int(load_config().get("history_n", HISTORY_N)), 200))
     except Exception:
         return HISTORY_N
+
+
+def loop_temperature() -> float:
+    try:
+        return max(0.0, min(float(load_config().get("temperature", TEMPERATURE)), 2.0))
+    except Exception:
+        return TEMPERATURE
+
+
+def loop_max_tokens() -> int:
+    try:
+        return max(256, min(int(load_config().get("max_tokens", MAX_TOKENS)), 16000))
+    except Exception:
+        return MAX_TOKENS
+
+
+def memory_text() -> str:
+    if not MEMORY_FILE:
+        return ""
+    try:
+        text = Path(MEMORY_FILE).read_text(encoding="utf-8").strip()
+    except Exception:
+        return ""
+    # keep the tail — recent memory matters more than the oldest entries
+    return text[-MEMORY_MAX_CHARS:] if len(text) > MEMORY_MAX_CHARS else text
 
 
 def session_rows() -> list[dict[str, Any]]:
@@ -223,7 +250,11 @@ def relay_rows(before_id: int | None, session_id: str, limit: int) -> list[dict[
 
 
 def build_messages(text: str, *, before_id: int | None = None, session_id: str = "", use_context: bool = True) -> list[dict[str, str]]:
-    messages = [{"role": "system", "content": PERSONA}]
+    system = PERSONA
+    mem = memory_text()
+    if mem:
+        system += "\n\n## 共同记忆（memory 文件，可能随时更新）\n" + mem
+    messages = [{"role": "system", "content": system}]
     if use_context:
         for row in relay_rows(before_id, session_id, history_n()):
             content = str(row.get("text") or "").strip()
@@ -238,6 +269,9 @@ def build_messages(text: str, *, before_id: int | None = None, session_id: str =
 def public_config() -> dict[str, Any]:
     return {
         "history_n": history_n(),
+        "temperature": loop_temperature(),
+        "max_tokens": loop_max_tokens(),
+        "memory_enabled": bool(MEMORY_FILE),
         "active_session": active_session_id(),
         "sessions": session_rows(),
         "main_chain": [
@@ -251,6 +285,10 @@ def update_config(body: dict[str, Any]) -> dict[str, Any]:
     cfg = load_config()
     if "history_n" in body:
         cfg["history_n"] = max(0, min(int(body.get("history_n") or 0), 200))
+    if "temperature" in body:
+        cfg["temperature"] = max(0.0, min(float(body.get("temperature") or 0), 2.0))
+    if "max_tokens" in body:
+        cfg["max_tokens"] = max(256, min(int(body.get("max_tokens") or 0), 16000))
     if isinstance(body.get("main_chain"), list):
         old = main_chain()
         new_chain = []
@@ -293,8 +331,8 @@ async def stream_chat(route: dict[str, str], messages: list[dict[str, str]], sin
     body = {
         "model": route["model"],
         "messages": messages,
-        "temperature": TEMPERATURE,
-        "max_tokens": MAX_TOKENS,
+        "temperature": loop_temperature(),
+        "max_tokens": loop_max_tokens(),
         "stream": True,
     }
     text_parts: list[str] = []
@@ -334,8 +372,8 @@ async def complete_chat(route: dict[str, str], messages: list[dict[str, str]]) -
     body = {
         "model": route["model"],
         "messages": messages,
-        "temperature": TEMPERATURE,
-        "max_tokens": MAX_TOKENS,
+        "temperature": loop_temperature(),
+        "max_tokens": loop_max_tokens(),
         "stream": False,
     }
     async with httpx.AsyncClient(timeout=120, trust_env=False) as client:
