@@ -1164,12 +1164,23 @@
       --header-h: 56px;
       --avatar-size: 32px;
     }
-    .peerpill{ padding: 0 44px; }
-    .peerpill .name{ font-size: 18px; }
+    /* 小屏：名字放弃居中,靠左贴返回键(iOS 通讯 App 惯例),右侧按钮区各占各地,不再重叠 */
+    .topbar{ justify-content: flex-start; }
+    .peerpill{
+      padding: 0;
+      align-items: flex-start;
+      margin-left: 44px;
+      max-width: calc(100vw - 44px - 214px);
+    }
+    .peerpill .name{
+      font-size: 18px;
+      max-width: 100%;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
     .peerpill .status{ font-size: 12px; margin-top: 3px; }
     .backbtn{ left: 16px; top: calc(env(safe-area-inset-top) + 16px); width: 32px; height: 32px; }
     .backbtn svg{ width: 20px; height: 20px; }
-    .header-actions{ right: 16px; top: calc(env(safe-area-inset-top) + 16px); gap: 26px; height:32px; }
+    .header-actions{ right: 16px; top: calc(env(safe-area-inset-top) + 16px); gap: 22px; height:32px; }
     .topbtn{ width:32px; height:32px; }
     .topbtn svg{ width:22px; height:22px; }
     .topbtn.more svg{ width:20px; height:20px; }
