@@ -50,31 +50,35 @@
     --menu-wall-harbor: url("menu-harbor.webp");
     --menu-wall-default: var(--menu-wall-light);
     --avatar-default: url("avatar-sea.png");
-    /* ── PEARL TIDE · 珍珠潮汐(default) ── */
-    --bg: #F7FAFC;
-    --header-bg: #F7FAFC;
-    --hairline: rgba(120,142,165,.24);
-    --text: #253447;
-    --text-soft: #5E7080;
-    --text-faint: #8A99A8;
-    --bubble-ai-bg: #ECEEF3;
-    --bubble-ai-fg: #253447;
+    /* ── PEARL TIDE · 珍珠潮汐(default) ──
+       Phase 1 暖化：暖砂纸底 + 海雾点缀。底色是傍晚的信纸,海蓝退到 accent 里当"远处的海"。 */
+    --bg: #F7F3EB;
+    --header-bg: #F7F3EB;
+    --hairline: rgba(148,136,118,.26);
+    --text: #35312A;
+    --text-soft: #6E665A;
+    --text-faint: #9A9184;
+    --bubble-ai-bg: #F0EAE0;
+    --bubble-ai-fg: #35312A;
     --bubble-ai-line: transparent;
-    --bubble-human-bg: #DFE5EE;
-    --bubble-human-fg: #253447;
+    --bubble-human-bg: #DEE5E4;
+    --bubble-human-fg: #384745;
     --bubble-human-line: transparent;
-    --accent: #4C6378;
-    --send-bg: #2C4056;
-    --tick: #7E93A4;
+    --accent: #5C7386;
+    --send-bg: #47555C;
+    --tick: #8C9AA0;
     --accent-fg: #ffffff;
-    --think-flourish: rgba(99, 121, 142, 0.52);
-    --think-label: #6A7E8E;
-    --think-body: #56697A;
-    --composer-bg: #EEF4FA;
-    --field-bg: rgba(247,250,252,.92);
-    --field-line: rgba(151,169,181,.18);
-    --shadow: 0 18px 46px rgba(74, 93, 108, 0.10);
-    --soft-shadow: 0 14px 34px rgba(86, 104, 118, 0.08);
+    --think-flourish: rgba(122, 112, 96, 0.5);
+    --think-label: #7B7266;
+    --think-body: #5F574C;
+    --composer-bg: #F3EEE4;
+    --field-bg: rgba(250,246,238,.92);
+    --field-line: rgba(168,152,128,.18);
+    --shadow: 0 18px 46px rgba(96, 86, 70, 0.10);
+    --soft-shadow: 0 14px 34px rgba(96, 86, 70, 0.08);
+    /* Phase 1 基座 token（后续阶段共用）*/
+    --radius-lg: 20px;
+    --radius-pill: 999px;
     --scrim: linear-gradient(180deg, rgba(255,255,255,0.38), rgba(255,255,255,0.12) 30%, rgba(255,255,255,0.04) 68%, rgba(255,255,255,0.22));
     --header-h: clamp(56px, 10vw, 120px);
     --side-pad: clamp(16px, 4vw, 40px);
@@ -89,25 +93,25 @@
     --edge-fade-top: clamp(24px, 5vw, 52px);
     --edge-fade-tail: clamp(16px, 3vw, 30px);
     /* profile / settings — frosted glass, blends into the wallpaper */
-    --card-bg: rgba(244,248,250,.42);
-    --card-line: rgba(150,168,182,.12);
-    --card-shadow: 0 10px 28px rgba(70,92,108,.05);
-    --seg-track: rgba(140,160,176,.11);
+    --card-bg: rgba(250,246,240,.42);
+    --card-line: rgba(160,146,124,.12);
+    --card-shadow: 0 10px 28px rgba(96,86,70,.05);
+    --seg-track: rgba(160,148,128,.11);
     --seg-thumb: rgba(255,255,255,.68);
-    --seg-thumb-shadow: 0 2px 8px rgba(40,60,78,.08);
-    --row-press: rgba(140,160,176,.09);
-    --slider-track: rgba(143,162,176,.28);
-    --slider-thumb: #44627b;
-    --info-ring: rgba(143,162,176,.38);
+    --seg-thumb-shadow: 0 2px 8px rgba(70,60,44,.08);
+    --row-press: rgba(160,148,128,.09);
+    --slider-track: rgba(160,150,132,.28);
+    --slider-thumb: #5C7386;
+    --info-ring: rgba(160,150,132,.38);
     --status-dot: #5fbf8f;
     /* voice call (speaking overlay) */
     --call-glass-top: rgba(255,255,255,.46);
     --call-glass-bot: rgba(255,255,255,.20);
     --call-glass-edge: rgba(255,255,255,.58);
     --call-glass-hi: rgba(255,255,255,.72);
-    --call-glass-glow: rgba(150,172,196,.20);
-    --call-glass-shadow: 0 20px 50px rgba(74,93,108,.16);
-    --call-scrim: rgba(64,82,102,.06);
+    --call-glass-glow: rgba(180,166,140,.20);
+    --call-glass-shadow: 0 20px 50px rgba(96,86,70,.16);
+    --call-scrim: rgba(90,80,64,.06);
     --call-hangup-bg: #cf8d92;
     --call-hangup-shadow: rgba(176,96,104,.34);
   }
@@ -115,26 +119,26 @@
   :root[data-theme="harbor"]{
       --wall-default: var(--wall-harbor);
       --menu-wall-default: var(--menu-wall-harbor);
-      --bg: #F4F2EF;
-      --header-bg: #F4F2EF;
-      --hairline: rgba(74,93,108,.20);
-      --text: #36404B;
-      --text-soft: #5E6B78;
-      --text-faint: #9197A0;
-      --bubble-ai-bg: #EAE6E4;
-      --bubble-ai-fg: #36404B;
-      --bubble-human-bg: #E1E0E3;
-      --bubble-human-fg: #36404B;
-      --accent: #4A5D6C;
-      --send-bg: #4A5D6C;
-      --tick: #7E8E9C;
+      --bg: #F4F1EC;
+      --header-bg: #F4F1EC;
+      --hairline: rgba(112,100,84,.20);
+      --text: #3B3831;
+      --text-soft: #6A6459;
+      --text-faint: #97907F;
+      --bubble-ai-bg: #EBE6DE;
+      --bubble-ai-fg: #3B3831;
+      --bubble-human-bg: #E0E1DD;
+      --bubble-human-fg: #3B443F;
+      --accent: #556069;
+      --send-bg: #556069;
+      --tick: #8A9296;
       --accent-fg: #ffffff;
-      --think-flourish: rgba(74, 93, 108, 0.48);
-      --think-label: #5E6B78;
-      --think-body: #4F5D6A;
-      --composer-bg: #EFEBE8;
-      --field-bg: rgba(244,242,239,.92);
-      --slider-thumb: #4A5D6C;
+      --think-flourish: rgba(112, 100, 84, 0.48);
+      --think-label: #6A6459;
+      --think-body: #574F42;
+      --composer-bg: #F0ECE4;
+      --field-bg: rgba(246,243,237,.92);
+      --slider-thumb: #556069;
       --status-dot: #6FA98C;
   }
 
@@ -144,8 +148,9 @@
     background: var(--bg);
     color: var(--text);
     font-family: var(--font-cn);
-    font-size: clamp(14px, 1.45vw, 16px);
-    line-height: 1.5;
+    font-size: clamp(15px, 1.45vw, 16px);
+    line-height: 1.55;
+    letter-spacing: .01em;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     overscroll-behavior: none;
@@ -507,7 +512,9 @@
     border-radius: var(--bubble-radius);
     position: relative;
     font-family: var(--font-cn);
-    font-size: clamp(14px, 1.55vw, 16px); line-height: 1.58;
+    font-size: clamp(15px, 1.55vw, 16.5px); line-height: 1.66;
+    font-weight: 400;
+    letter-spacing: .012em;
     word-wrap: break-word;
     overflow-wrap: break-word;
     animation: pop .24s cubic-bezier(.2,.8,.2,1) both;
@@ -556,7 +563,7 @@
     font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .92em;
     background: rgba(120,100,80,0.14); padding: 1px 5px; border-radius: 5px;
   }
-  .bubble .txt strong{ font-weight: 700; }
+  .bubble .txt strong{ font-weight: 600; }  /* 衬线体的粗体 600 就够,700 在宋体上发闷 */
   .meta{
     display:inline; margin-left: clamp(10px, 1.4vw, 16px); white-space: nowrap;
     font-family: var(--font-en), var(--font-cn);
